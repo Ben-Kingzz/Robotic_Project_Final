@@ -10,6 +10,7 @@
 #endif
 #define DATA_FILE "lidar_data.txt"
 #define READY_FLAG "data_ready.flag"
+#define ACK_FLAG "data_received.flag"
 
 void create_file(const char *filename) {
     FILE *file = fopen(filename, "w");
