@@ -8,10 +8,16 @@
 #include <unistd.h>
 #define sleep_ms(ms) usleep(ms * 1000)
 #endif
+
 #define DATA_FILE "lidar_data.txt"
 #define READY_FLAG "data_ready.flag"
 #define ACK_FLAG "data_received.flag"
 
+int file_exists(const char *filename) {
+    FILE *file = fopen(filename, "r");
+    if (file) { fclose(file); return 1; }
+    return 0;
+}
 void create_file(const char *filename) {
     FILE *file = fopen(filename, "w");
     if (file) fclose(file);
@@ -19,24 +25,27 @@ void create_file(const char *filename) {
 
 int main() {
     int data_counter = 0;
-    srand(time(NULL)); // init random seed
-    printf("Process A (sensor_lidar) started.\n");
-    remove(READY_FLAG); // clean up old flags
+    srand(time(NULL));
+    printf("Stage 2 Sender Started.\n");
+    remove(READY_FLAG); remove(ACK_FLAG);
+    
     while (1) {
         data_counter++;
-        int verifier_code = data_counter * 13 % 1000;
-        printf("Writing package %d...\n", data_counter);
         FILE *file = fopen(DATA_FILE, "w");
-        if (file == NULL) return 1; // error checking
+        if (file) {
+            fprintf(file, "package_id: %d\n", data_counter);
+            fprintf(file, "verifier_code: %d\n", rand() % 1000);
+            fclose(file);
+        }
+        create_file(READY_FLAG);
+        printf("Sent package %d. Waiting for ACK...\n", data_counter);
         
-        fprintf(file, "package_id: %d\n", data_counter);
-        fprintf(file, "verifier_code: %d\n", verifier_code);
-        fprintf(file, "angle_min: %.2f\n", -2.0 + (double)rand()/RAND_MAX);
-        fprintf(file, "range_0: %.2f\n", 5.0 + (double)rand()/RAND_MAX * 10.0);
-        fclose(file);
-        
-        create_file(READY_FLAG); // signal ready
-        sleep_ms(1000);  // wait 1 sec
+        while (!file_exists(ACK_FLAG)) { // wait for receiver to confirm
+            sleep_ms(50);
+        }
+        remove(ACK_FLAG); // clean up ack
+        printf("ACK Received.\n");
+        sleep_ms(1000); // simulate work
     }
     return 0;
 }
