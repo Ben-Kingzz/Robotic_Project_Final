@@ -7,34 +7,28 @@
 #include <unistd.h>
 #define sleep_ms(ms) usleep(ms * 1000)
 #endif
-#define DATA_FILE "lidar_data.txt"
 #define READY_FLAG "data_ready.flag"
+#define ACK_FLAG "data_received.flag"
+#define DATA_FILE "lidar_data.txt"
 
-int file_exists(const char *filename) {
-    FILE *file = fopen(filename, "r");
-    if (file) { fclose(file); return 1; }
-    return 0;
-}
+int file_exists(const char *f) { FILE *p=fopen(f,"r"); if(p){fclose(p);return 1;} return 0; }
+void create_file(const char *f) { FILE *p=fopen(f,"w"); if(p)fclose(p); }
 
 int main() {
-    char line_buffer[256];
-    printf("Process B (nav_planner) started.\n");
-    while (1) { // polling loop
-        printf("Waiting for new data...\n");
-        while (!file_exists(READY_FLAG)) {
-            sleep_ms(100);
-        }
-        if (remove(READY_FLAG) != 0) continue;
+    char buf[256];
+    printf("Stage 2 Receiver Started.\n");
+    remove(ACK_FLAG);
+    while (1) {
+        while (!file_exists(READY_FLAG)) sleep_ms(50);
         
-        printf("New data ready.\n");
         FILE *file = fopen(DATA_FILE, "r");
-        if (file == NULL) { sleep_ms(1000); continue; } // retry if failed
-        
-        while (fgets(line_buffer, sizeof(line_buffer), file) != NULL) {
-            printf("  %s", line_buffer);
+        if (file) {
+            while (fgets(buf, 256, file)) printf("  %s", buf);
+            fclose(file);
         }
-        fclose(file);
-        sleep_ms(200);
+        remove(READY_FLAG);
+        create_file(ACK_FLAG);  // tell sender we are done
+        printf("Sent ACK.\n");
     }
     return 0;
 }
