@@ -1,34 +1,32 @@
 #include <stdio.h>
-#include <stdlib.h>
-#ifdef _WIN32
 #include <windows.h>
-#define sleep_ms(ms) Sleep(ms)
-#else
-#include <unistd.h>
-#define sleep_ms(ms) usleep(ms * 1000)
-#endif
-#define READY_FLAG "data_ready.flag"
-#define ACK_FLAG "data_received.flag"
-#define DATA_FILE "lidar_data.txt"
+#define L_READY "data_ready.flag"
+#define L_ACK "data_received.flag"
+#define M_READY "motor_cmd_ready.flag"
+#define M_ACK "motor_cmd_complete.flag"
+#define M_DATA "motor_data.txt"
 
-int file_exists(const char *f) { FILE *p=fopen(f,"r"); if(p){fclose(p);return 1;} return 0; }
-void create_file(const char *f) { FILE *p=fopen(f,"w"); if(p)fclose(p); }
+int exists(const char *f) { FILE *p=fopen(f,"r"); if(p){fclose(p);return 1;} return 0; }
+void create(const char *f) { FILE *p=fopen(f,"w"); if(p)fclose(p); }
 
 int main() {
-    char buf[256];
-    printf("Stage 2 Receiver Started.\n");
-    remove(ACK_FLAG);
-    while (1) {
-        while (!file_exists(READY_FLAG)) sleep_ms(50);
+    int cmd=0;
+    printf("Planner Stage 3.\n");
+    remove(L_ACK); remove(M_READY);
+    while(1) {
+        while(!exists(L_READY)) Sleep(50);
+        remove(L_READY);
+        create(L_ACK);
+        printf("Sensor Data OK.\n");
+
+        cmd++;
+        FILE *f = fopen(M_DATA, "w");
+        if(f) { fprintf(f, "cmd: %d\n", cmd); fclose(f); }
+        create(M_READY);
         
-        FILE *file = fopen(DATA_FILE, "r");
-        if (file) {
-            while (fgets(buf, 256, file)) printf("  %s", buf);
-            fclose(file);
-        }
-        remove(READY_FLAG);
-        create_file(ACK_FLAG);  // tell sender we are done
-        printf("Sent ACK.\n");
+        while(!exists(M_ACK)) Sleep(50);
+        remove(M_ACK);
+        printf("Motor Done.\n");
     }
     return 0;
 }
